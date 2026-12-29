@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.coverage
+.hypothesis/
+.import_linter_cache/
+.pytest_cache/
+.ruff_cache/
+dist/

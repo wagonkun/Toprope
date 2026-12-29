@@ -1,0 +1,19 @@
+{
+  "name": "Toprope",
+  "build": { "dockerfile": "../Dockerfile", "context": ".." },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
+  "runArgs": ["--init", "--add-host=host.docker.internal:host-gateway"],
+  "containerEnv": {
+    // Outside the shared folder, so it never mixes with an environment made on Windows.
+    "UV_PROJECT_ENVIRONMENT": "/home/toprope/dev-venv",
+    "TOPROPE_BASE_URL": "http://host.docker.internal:1234/v1"
+  },
+  "postCreateCommand": "uv sync --all-extras",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "astral-sh.ty"],
+      "settings": { "python.defaultInterpreterPath": "/home/toprope/dev-venv/bin/python" }
+    }
+  }
+}

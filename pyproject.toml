@@ -1,0 +1,137 @@
+[project]
+name = "toprope"
+version = "0.1.0"
+description = "A coding agent for your terminal that runs in a container and asks before it acts."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Muhammad Musa" }]
+requires-python = ">=3.13"
+# Only what the launcher needs, so installing it on your PC stays small.
+dependencies = ["pydantic>=2.14"]
+
+[project.optional-dependencies]
+# What runs inside the container.
+app = ["httpx>=0.29", "textual>=8.2"]
+
+[project.scripts]
+toprope = "toprope.launcher.cli:main"
+toprope-app = "toprope.app:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.179",
+    "import-linter>=2.18",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "pytest-cov>=7.1",
+    "pytest-timeout>=2.4",
+    "ruff>=0.17",
+    "ty>=1.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.md"] # code in the docs is laid out for reading
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "A",    # shadowed builtins
+    "ANN",  # missing type hints
+    "ARG",  # unused arguments
+    "ASYNC",
+    "B",    # likely bugs
+    "BLE",  # catching every exception
+    "C4",
+    "C90",  # functions that are too complex
+    "D",    # docstrings
+    "E",
+    "F",
+    "I",    # import order
+    "N",    # naming
+    "PL",
+    "PT",
+    "PTH",  # pathlib instead of os.path
+    "RET",
+    "RUF",
+    "S",    # security
+    "SIM",
+    "T20",  # leftover prints
+    "TID",
+    "TRY",
+    "UP",
+    "W",
+]
+ignore = [
+    "D203",   # conflicts with D211
+    "D213",   # conflicts with D212
+    "D105",   # docstrings on magic methods
+    "D107",   # docstrings on __init__, the class docstring covers it
+    "TRY003", # our error messages are written for people, so they are long
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "ASYNC",   # tests may block, nothing else is waiting
+    "D",       # test names say what they check
+    "PLR2004", # plain numbers are clearer in tests
+    "S101",    # pytest uses assert
+]
+"scripts/**" = ["T20", "S603"]
+"src/toprope/launcher/**" = ["T20"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"json.loads".msg = "Returns untyped data. Use a pydantic model's model_validate_json instead."
+"json.load".msg = "Returns untyped data. Use a pydantic model's model_validate_json instead."
+
+[tool.ty.environment]
+python-version = "3.13"
+python-platform = "linux"
+
+[tool.ty.rules]
+all = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 15 # a hung test should fail, not hold everything up
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["toprope"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "\\.\\.\\.$"]
+
+[tool.importlinter]
+root_package = "toprope"
+
+[[tool.importlinter.contracts]]
+name = "The core never depends on the parts around it"
+type = "layers"
+layers = [
+    "toprope.tui",
+    "toprope.providers | toprope.tools",
+    "toprope.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "The launcher stays small and separate from the app"
+type = "forbidden"
+source_modules = ["toprope.launcher"]
+forbidden_modules = [
+    "toprope.core",
+    "toprope.providers",
+    "toprope.tools",
+    "toprope.tui",
+]
