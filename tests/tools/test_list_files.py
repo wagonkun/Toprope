@@ -27,7 +27,7 @@ async def test_lists_one_folder(project: Project) -> None:
 
 
 async def test_folders_that_are_only_noise_are_named_but_not_opened(project: Project) -> None:
-    for folder in (".git", ".venv", "node_modules", "__pycache__", ".toprope"):
+    for folder in (".git", ".venv", "node_modules", "__pycache__"):
         project.write(f"{folder}/inside.txt", "")
     project.write("main.py", "")
 
@@ -36,6 +36,14 @@ async def test_folders_that_are_only_noise_are_named_but_not_opened(project: Pro
     assert "inside.txt" not in result.text
     assert "main.py" in result.text
     assert "node_modules/ (not listed)" in result.text
+
+
+async def test_our_own_folder_is_not_mentioned(project: Project) -> None:
+    project.write(".toprope/sessions/log.jsonl", "")
+
+    result = await project.run("list_files")
+
+    assert result.text == "[The folder is empty.]"
 
 
 async def test_big_projects_are_cut_and_say_so(project: Project) -> None:

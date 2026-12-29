@@ -9,6 +9,7 @@ from typing import override
 from pydantic import Field
 
 from toprope.core.actions import PreparedCall, ToolResult
+from toprope.core.state import STATE_FOLDER
 from toprope.tools.tool import Tool, ToolArguments
 from toprope.tools.workspace import ToolError, Workspace
 
@@ -22,7 +23,6 @@ NOISE = frozenset(
         ".mypy_cache",
         ".pytest_cache",
         ".ruff_cache",
-        ".toprope",
         ".venv",
         "__pycache__",
         "node_modules",
@@ -76,6 +76,8 @@ class ListFiles(Tool[ListFilesArguments]):
         folders = deque([start])
         while folders:
             for entry in sorted(folders.popleft().iterdir()):
+                if entry.name == STATE_FOLDER:
+                    continue
                 name = entry.relative_to(self._workspace.root).as_posix()
                 if entry.is_symlink() or not entry.is_dir():
                     yield name

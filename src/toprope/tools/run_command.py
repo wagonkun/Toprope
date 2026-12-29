@@ -90,7 +90,9 @@ class RunCommand(Tool[RunCommandArguments]):
             _stop_group(process)
             await asyncio.wait({reading}, timeout=1)
             reading.cancel()
-        return ToolResult(self._shorten(output) + ending, is_error=exit_code != 0)
+        # Without this, small models take silence to mean that the tests passed.
+        text = self._shorten(output) or "[The command printed nothing.]\n"
+        return ToolResult(text + ending, is_error=exit_code != 0)
 
     def _shorten(self, output: "_Output") -> str:
         text = output.text()

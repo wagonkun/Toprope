@@ -15,6 +15,12 @@ async def test_returns_what_the_command_printed(project: Project) -> None:
     assert not result.is_error
 
 
+async def test_silent_command_says_that_it_printed_nothing(project: Project) -> None:
+    result = await project.run("run_command", command="true")
+
+    assert result.text == "[The command printed nothing.]\n[Exit code 0]"
+
+
 async def test_failing_command_is_an_error_with_its_exit_code(project: Project) -> None:
     result = await project.run("run_command", command="echo broken; exit 3")
 
