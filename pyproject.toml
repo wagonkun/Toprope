@@ -124,6 +124,7 @@ root_package = "toprope"
 name = "The core never depends on the parts around it"
 type = "layers"
 layers = [
+    "toprope.app",
     "toprope.tui",
     "toprope.providers | toprope.tools",
     "toprope.core",
@@ -134,6 +135,7 @@ name = "The launcher stays small and separate from the app"
 type = "forbidden"
 source_modules = ["toprope.launcher"]
 forbidden_modules = [
+    "toprope.app",
     "toprope.core",
     "toprope.providers",
     "toprope.tools",

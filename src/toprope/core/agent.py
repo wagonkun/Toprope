@@ -67,6 +67,11 @@ class Agent:
         self._limits = limits
         self._conversation = Conversation(system_prompt, log)
 
+    @property
+    def is_new(self) -> bool:
+        """Whether nothing has been said yet."""
+        return self._conversation.is_empty
+
     def clear(self) -> None:
         """Start a new conversation."""
         self._conversation.clear()

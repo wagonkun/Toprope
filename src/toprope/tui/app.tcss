@@ -1,0 +1,79 @@
+/* One column: the conversation, then where you type, then the status line. */
+
+ConversationView {
+    padding: 1 2;
+    scrollbar-size-vertical: 1;
+}
+
+ConversationView > * {
+    height: auto;
+    margin-bottom: 1;
+}
+
+#welcome {
+    color: $text-muted;
+}
+
+Said {
+    padding: 0 1;
+    border-left: thick $primary;
+    background: $boost;
+}
+
+Note {
+    color: $text-muted;
+
+    &.error {
+        color: $text-error;
+    }
+}
+
+ConversationView > Thinking {
+    color: $text-muted;
+    text-style: italic;
+    max-height: 4;
+    overflow-y: hidden;
+}
+
+Answer {
+    padding: 0;
+    background: transparent;
+}
+
+PromptInput {
+    height: auto;
+    max-height: 10;
+    margin: 0 1;
+    border: round $primary;
+    background: transparent;
+}
+
+StatusLine {
+    height: 1;
+    padding: 0 2;
+    color: $text-muted;
+}
+
+/* The question sits at the bottom, so you can still see what led to it. */
+ApprovalScreen {
+    align: center bottom;
+    background: $background 40%;
+}
+
+#approval {
+    height: auto;
+    margin-bottom: 1; /* keeps the status line in view */
+    padding: 1 2;
+    border: round $warning;
+    background: $surface;
+}
+
+#question {
+    margin-bottom: 1;
+}
+
+#details {
+    height: auto;
+    max-height: 50vh; /* a long change scrolls, so the choices stay in view */
+    margin-bottom: 1;
+}
