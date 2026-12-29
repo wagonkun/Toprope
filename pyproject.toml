@@ -75,6 +75,9 @@ ignore = [
     "TRY003", # our error messages are written for people, so they are long
 ]
 
+[tool.ruff.lint.pylint]
+max-args = 6
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
     "ASYNC",   # tests may block, nothing else is waiting
