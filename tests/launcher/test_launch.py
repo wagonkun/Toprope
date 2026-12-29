@@ -7,7 +7,7 @@ from pydantic import SecretStr
 
 from tests.launcher.fake_docker import FakeDocker
 from toprope.launcher.computer import Computer
-from toprope.launcher.launch import LaunchError, launch
+from toprope.launcher.launch import Launcher, LaunchError
 from toprope.settings import Settings
 
 
@@ -26,15 +26,10 @@ class Desk:
         self.computer = Computer(home=self.home)
 
     def start(self, project: Path | None = None, *, fresh: bool = False) -> int:
-        return launch(
-            project or self.project,
-            self.settings,
-            fresh=fresh,
-            docker=self.docker,
-            computer=self.computer,
-            is_answering=self._is_answering,
-            tell=self.messages.append,
+        launcher = Launcher(
+            self.docker, self.computer, self._is_answering, tell=self.messages.append
         )
+        return launcher.launch(project or self.project, self.settings, fresh=fresh)
 
     def _is_answering(self, url: str, api_key: str | None) -> bool:
         self.servers_checked.append((url, api_key))
