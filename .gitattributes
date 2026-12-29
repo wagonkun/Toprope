@@ -1,0 +1,4 @@
+# Linux line endings everywhere, because the code runs in a Linux container.
+* text=auto eol=lf
+# Recorded server replies are kept byte for byte.
+tests/recordings/* -text
