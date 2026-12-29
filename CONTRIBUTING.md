@@ -1,6 +1,6 @@
 # Contributing to Toprope
 
-Toprope is a learning project, so clear code matters more than clever code. The ideas behind it are in [docs/GUIDE.md](docs/GUIDE.md).
+Toprope is a learning project and a highlight of its author's portfolio, so clear code matters as much as clever code. Good solutions are welcome here, as long as a reader can follow them. The ideas behind it are in [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Set up
 
