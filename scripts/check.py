@@ -9,6 +9,10 @@ CHECKS = {
     "lint": ["ruff", "check", "."],
     "types": ["ty", "check"],
     "imports": ["lint-imports"],
+    "known vulnerabilities": [
+        *["uv", "audit", "--frozen", "--quiet"],
+        *["--preview-features", "audit-command"],
+    ],
     "tests": ["pytest", "--cov", "--cov-fail-under=80", "--quiet"],
 }
 # The tools decide what the agent may touch, so every line of them must be tested.

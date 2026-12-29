@@ -24,7 +24,7 @@ Then put `docker exec toprope-dev` in front of the commands below.
 uv run scripts/check.py
 ```
 
-This runs the formatter, linter, type checker, import rules and tests at the same time. Everything must pass before you commit.
+This runs the formatter, linter, type checker, import rules and tests at the same time. It also checks whether any library we use has a known security problem, which needs the internet. Everything must pass before you commit.
 
 While you work, these are faster:
 
@@ -38,7 +38,7 @@ uv run ruff check . --fix     # fix what the linter can fix itself
 
 1. **Every feature has tests**, and the test comes first. Watch it fail, then write the code.
 2. **Test at the agreed seams:** the agent loop, Chat Completions, tools, TUI, launcher and settings. Don't test private functions. [Section 10 of the guide](docs/GUIDE.md#10-code-quality) explains why.
-3. **Fakes copy something real.** A fake model server plays back a recording from `tests/recordings`, not a reply you imagined.
+3. **Fakes copy something real.** A fake model server plays back a recording from `tests/recordings`, not a reply you imagined. The exception is a reply that is broken on purpose, such as half a line of JSON, because you can't record those on demand.
 4. **At least 80% of the code is covered by tests, and 100% of `src/toprope/tools`.** That folder decides what the agent may touch.
 5. **No plain `json.loads`.** Text from a model can be anything, so read it with a pydantic model, which checks it and gives it types. The linter enforces this.
 6. **The parts stay separate.** The core never imports the TUI, tools or providers, and the launcher imports none of them. The import rules enforce this.
