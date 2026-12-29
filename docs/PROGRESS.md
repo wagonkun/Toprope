@@ -38,6 +38,7 @@ What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 - Fixed them test-first. The worst were a broken tool call that made every later message fail, a cut-off summary that replaced the conversation, and two ways to crash the app.
 - Found that LM Studio can quietly leave out part of a conversation that is too long. Toprope now asks it how much context the model was loaded with.
 - Added a check for libraries with known security problems.
+- Agreed how to handle empty replies and the size of the context.
 
 **Tried for real**
 
