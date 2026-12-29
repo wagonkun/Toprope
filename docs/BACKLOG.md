@@ -7,6 +7,7 @@ The main goal is a strong portfolio project and learning along the way. We finis
 ## Milestone 2: good enough to use daily
 
 - [ ] Stop the app in the container when its terminal window is closed. Until then, `toprope --fresh` clears leftovers.
+- [ ] Try the Dev Container in VS Code, and the launcher on Linux. Neither has been tested yet.
 - [ ] Record a short video or GIF for the README
 - [ ] Resume old sessions
 - [ ] Mention files with `@`
