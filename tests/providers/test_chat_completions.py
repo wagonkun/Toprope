@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from pydantic import JsonValue, TypeAdapter
+from pydantic import BaseModel, JsonValue, TypeAdapter
 
 from toprope.core.actions import ToolSpec
 from toprope.core.messages import (
@@ -16,12 +16,35 @@ from toprope.core.messages import (
     ToolMessage,
     UserMessage,
 )
-from toprope.core.model import ModelError, ModelOutput, ModelReply, ModelText, ModelThinking
+from toprope.core.model import (
+    ContextTooLongError,
+    ModelError,
+    ModelOutput,
+    ModelReply,
+    ModelText,
+    ModelThinking,
+)
 from toprope.providers.chat_completions import ChatCompletions
 
 RECORDINGS = Path(__file__).parent.parent / "recordings"
 HELLO = [UserMessage("hello")]
 JSON = TypeAdapter(dict[str, JsonValue])
+
+
+class SentFunction(BaseModel):
+    arguments: str
+
+
+class SentCall(BaseModel):
+    function: SentFunction
+
+
+class SentMessage(BaseModel):
+    tool_calls: list[SentCall] = []
+
+
+class SentBody(BaseModel):
+    messages: list[SentMessage]
 
 
 class FakeServer:
@@ -179,6 +202,33 @@ async def test_conversation_is_sent_in_the_chat_completions_format() -> None:
     }
 
 
+@pytest.mark.parametrize("broken", ['{"path":"a.py","old_text":"x', "", "[1]"])
+async def test_broken_arguments_are_not_sent_back(broken: str) -> None:
+    # LM Studio answers error 500 to every request that has them, so one mistake by the model
+    # would end the whole conversation.
+    server = FakeServer.playing("answer.sse")
+    call = ToolCall("id-1", "edit_file", broken)
+
+    stream = server.model().stream([UserMessage("hi"), AssistantMessage("", (call,))], [])
+    async for _ in stream:
+        pass
+
+    sent = SentBody.model_validate_json(server.requests[0].content)
+    assert [call.function.arguments for call in sent.messages[1].tool_calls] == ["{}"]
+
+
+async def test_unusual_line_separators_in_an_answer_do_not_split_it() -> None:
+    recording = (RECORDINGS / "answer.sse").read_text(encoding="utf-8")
+    server = FakeServer(
+        lambda _: httpx.Response(200, text=recording.replace('" there"', '" \u2028there"'))
+    )
+
+    reply = (await ask(server.model()))[-1]
+
+    assert isinstance(reply, ModelReply)
+    assert reply.message.text == "Hello \u2028there, friend."
+
+
 async def test_thinking_can_be_turned_off() -> None:
     server = FakeServer.playing("answer.sse")
 
@@ -214,10 +264,11 @@ async def test_error_status_without_a_message_still_says_something() -> None:
 
 async def test_too_long_conversation_is_explained_in_plain_words() -> None:
     # LM Studio reports this inside a "200 OK" stream.
-    with pytest.raises(ModelError, match="too long for the context") as caught:
+    with pytest.raises(ContextTooLongError, match="too long for the model") as caught:
         await ask(FakeServer.playing("too_long.sse").model())
 
     assert "{" not in str(caught.value)
+    assert caught.value.window == 16_384
 
 
 async def test_server_that_is_not_running_is_explained() -> None:
@@ -273,11 +324,41 @@ async def test_lists_the_models_the_server_has() -> None:
     assert str(server.requests[0].url) == "http://model.test/v1/models"
 
 
+async def test_lm_studio_says_how_much_context_a_model_was_loaded_with() -> None:
+    server = FakeServer.playing("lm_studio_loaded.json")
+
+    assert await server.model().loaded_window() == 16_384
+    assert str(server.requests[0].url) == "http://model.test/api/v0/models/qwen3.5-4b"
+
+
+async def test_model_that_is_not_loaded_yet_has_no_context_size_yet() -> None:
+    server = FakeServer.playing("lm_studio_not_loaded.json")
+    model = server.model()
+
+    assert await model.loaded_window() is None
+    assert await model.loaded_window() is None
+    assert len(server.requests) == 2
+
+
+async def test_other_servers_are_asked_for_the_context_size_only_once() -> None:
+    server = FakeServer(lambda _: httpx.Response(404, content=b"Not found"))
+    model = server.model()
+
+    assert await model.loaded_window() is None
+    assert await model.loaded_window() is None
+    assert len(server.requests) == 1
+
+
+async def test_failing_to_get_the_context_size_is_not_an_error() -> None:
+    assert await FakeServer.failing(httpx.ConnectError("refused")).model().loaded_window() is None
+
+
 async def test_listing_models_explains_errors_too() -> None:
-    refused = FakeServer(lambda _: httpx.Response(401, content=b'{"error":{"message":"Bad key"}}'))
+    no_key = (RECORDINGS / "openai_no_key.json").read_bytes()
+    refused = FakeServer(lambda _: httpx.Response(401, content=no_key))
     nonsense = FakeServer(lambda _: httpx.Response(200, content=b"hello"))
 
-    with pytest.raises(ModelError, match="Bad key"):
+    with pytest.raises(ModelError, match="Missing bearer authentication in header"):
         await refused.model().list_names()
     with pytest.raises(ModelError, match="couldn't be understood"):
         await nonsense.model().list_names()

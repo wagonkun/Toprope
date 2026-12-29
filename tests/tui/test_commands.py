@@ -1,7 +1,7 @@
 from tests.support.scripted_model import Hang
 from tests.tui.conftest import OpenApp
-from toprope.core.messages import SystemMessage, UserMessage
-from toprope.core.model import ModelError
+from toprope.core.messages import AssistantMessage, SystemMessage, UserMessage
+from toprope.core.model import ModelError, ModelReply
 
 
 async def test_help_lists_the_commands_and_keys(open_app: OpenApp) -> None:
@@ -60,6 +60,27 @@ async def test_clear_starts_again(open_app: OpenApp) -> None:
             SystemMessage("Be a good agent."),
             UserMessage("Who am I?"),
         ]
+
+
+async def test_clear_also_clears_how_full_the_context_is(open_app: OpenApp) -> None:
+    async with open_app(ModelReply(AssistantMessage("Hi."), prompt_tokens=9_000)) as user:
+        await user.say("hi")
+        await user.sees("9,001 / 16,384 tokens")
+
+        await user.say("/clear")
+
+        await user.does_not_see("tokens")
+
+
+async def test_compact_after_an_error_is_not_called_an_empty_answer(open_app: OpenApp) -> None:
+    async with open_app(ModelError("No connection."), "You said hi.") as user:
+        await user.say("hi")
+        await user.sees("No connection.")
+
+        await user.say("/compact")
+
+        await user.sees("You said hi.", "Ready")
+        await user.does_not_see("empty answer")
 
 
 async def test_compact_shows_the_summary(open_app: OpenApp) -> None:

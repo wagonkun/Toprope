@@ -1,0 +1,14 @@
+{
+  "id": "huihui-qwen3.5-9b-abliterated",
+  "object": "model",
+  "type": "vlm",
+  "publisher": "mradermacher",
+  "arch": "qwen35",
+  "compatibility_type": "gguf",
+  "quantization": "IQ4_XS",
+  "state": "not-loaded",
+  "max_context_length": 262144,
+  "capabilities": [
+    "tool_use"
+  ]
+}

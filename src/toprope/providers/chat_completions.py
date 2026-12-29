@@ -1,12 +1,13 @@
 """Talks to any server that speaks OpenAI's Chat Completions format, such as LM Studio."""
 
+import re
 from collections.abc import AsyncGenerator, AsyncIterator, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 
 from toprope.core.actions import ToolSpec
 from toprope.core.messages import (
@@ -17,10 +18,19 @@ from toprope.core.messages import (
     ToolMessage,
     UserMessage,
 )
-from toprope.core.model import ModelError, ModelOutput, ModelReply, ModelText, ModelThinking
+from toprope.core.model import (
+    ContextTooLongError,
+    ModelError,
+    ModelOutput,
+    ModelReply,
+    ModelText,
+    ModelThinking,
+)
 
 # A local model may need minutes to load or to read a long conversation before it says anything.
 TIMEOUT = httpx.Timeout(30, connect=5, read=300)
+
+ARGUMENTS = TypeAdapter(dict[str, JsonValue])
 
 
 class ChatCompletions:
@@ -38,6 +48,7 @@ class ChatCompletions:
         self.name = name
         self._base_url = base_url
         self._thinking = thinking
+        self._is_lm_studio = True  # until it turns out not to be
         self._client = httpx.AsyncClient(
             base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"} if api_key else {},
@@ -60,6 +71,24 @@ class ChatCompletions:
                     for output in reply.add(_Chunk.model_validate_json(data)):
                         yield output
         yield reply.finish()
+
+    async def loaded_window(self) -> int | None:
+        """Ask LM Studio how much context the model was loaded with.
+
+        This matters because LM Studio doesn't always give an error when a conversation is too
+        long. It can silently drop messages from the middle instead.
+        """
+        if not self._is_lm_studio:
+            return None
+        url = httpx.URL(self._base_url).copy_with(path=f"/api/v0/models/{self.name}")
+        try:
+            response = await self._client.get(url)
+            return _LoadedModel.model_validate_json(response.content).loaded_context_length
+        except ValidationError:
+            self._is_lm_studio = False
+        except httpx.HTTPError:
+            pass  # The next real request will explain what is wrong with the connection.
+        return None
 
     async def list_names(self) -> list[str]:
         """List the models the server has."""
@@ -144,6 +173,13 @@ class _ModelInfo(BaseModel):
     id: str
 
 
+class _LoadedModel(BaseModel):
+    """LM Studio's own description of a model. The length is missing until it is loaded."""
+
+    state: str
+    loaded_context_length: int | None = None
+
+
 class _ModelList(BaseModel):
     data: list[_ModelInfo]
 
@@ -168,7 +204,7 @@ class _ReplyBuilder:
     def add(self, chunk: _Chunk) -> Iterator[ModelText | ModelThinking]:
         """Take in one piece, and pass on any text in it."""
         if chunk.error:
-            raise ModelError(_explain(chunk.error))
+            raise _to_model_error(chunk.error)
         if chunk.usage:
             self._prompt_tokens = chunk.usage.prompt_tokens
         for choice in chunk.choices:
@@ -206,12 +242,22 @@ class _ReplyBuilder:
 
 async def _events(response: httpx.Response) -> AsyncIterator[str]:
     """Read server-sent events: lines that start with "data:", until "[DONE]"."""
-    async for line in response.aiter_lines():
+    async for line in _lines(response):
         if line.startswith("data:"):
             data = line.removeprefix("data:").strip()
             if data == "[DONE]":
                 return
             yield data
+
+
+async def _lines(response: httpx.Response) -> AsyncIterator[str]:
+    """Split at line breaks only. httpx also splits at rare characters that text may contain."""
+    rest = ""
+    async for text in response.aiter_text():
+        *lines, rest = (rest + text).split("\n")
+        for line in lines:
+            yield line
+    yield rest
 
 
 async def _raise_for_status(response: httpx.Response) -> None:
@@ -221,14 +267,18 @@ async def _raise_for_status(response: httpx.Response) -> None:
         error = _ErrorBody.model_validate_json(await response.aread()).error
     except ValidationError:
         raise ModelError(f"The model server answered with error {response.status_code}.") from None
-    raise ModelError(_explain(error))
+    raise _to_model_error(error)
 
 
-def _explain(error: _ErrorDetail | str) -> str:
+def _to_model_error(error: _ErrorDetail | str) -> ModelError:
     message = error if isinstance(error, str) else error.message
-    if "exceed_context_size" in message or "context_length_exceeded" in message:
-        return "The conversation is too long for the context the model was loaded with."
-    return f"The model server said: {message}"
+    # LM Studio: "exceeds the available context size (16384 tokens)".
+    # OpenAI: "maximum context length is 8192 tokens".
+    if size := re.search(r"context (?:size|length)\D*(\d+) tokens", message):
+        return ContextTooLongError(
+            "The conversation is too long for the model.", window=int(size[1])
+        )
+    return ModelError(f"The model server said: {message}")
 
 
 def _message_to_json(message: Message) -> dict[str, object]:
@@ -248,8 +298,20 @@ def _message_to_json(message: Message) -> dict[str, object]:
 
 
 def _call_to_json(call: ToolCall) -> dict[str, object]:
-    function = {"name": call.name, "arguments": call.arguments}
+    function = {"name": call.name, "arguments": _valid_arguments(call.arguments)}
     return {"id": call.id, "type": "function", "function": function}
+
+
+def _valid_arguments(arguments: str) -> str:
+    """Leave out broken arguments. The error result after the call says what was wrong.
+
+    LM Studio answers every request that contains broken ones with error 500.
+    """
+    try:
+        ARGUMENTS.validate_json(arguments)
+    except ValidationError:
+        return "{}"
+    return arguments
 
 
 def _tool_to_json(tool: ToolSpec) -> dict[str, object]:

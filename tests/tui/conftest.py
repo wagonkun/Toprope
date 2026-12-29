@@ -85,7 +85,7 @@ def open_app(project: Project, monkeypatch: pytest.MonkeyPatch) -> OpenApp:
                 approve=approve,
                 log=SessionLog.start(project.root),
                 system_prompt="Be a good agent.",
-                limits=limits or Limits(),
+                limits=limits or Limits(max_turns=25, context_window=16_384),
             )
 
         app = TopropeApp(build_agent)

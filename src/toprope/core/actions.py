@@ -18,19 +18,21 @@ class ToolSpec:
 
 @dataclass(frozen=True, slots=True)
 class ToolResult:
-    """What a tool produced, as text for the model to read."""
+    """What a tool produced: `text` for the model, and a shorter `summary` for people."""
 
     text: str
+    summary: str
     is_error: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class EditApproval:
-    """A file change waiting for the user's yes. `before` is empty for a new file."""
+    """A file change waiting for the user's yes."""
 
     path: str
     before: str
     after: str
+    is_new: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +40,7 @@ class CommandApproval:
     """A shell command waiting for the user's yes."""
 
     command: str
+    timeout_seconds: int
 
 
 type ApprovalRequest = EditApproval | CommandApproval
@@ -49,9 +52,11 @@ type Approver = Callable[[ApprovalRequest], Awaitable[bool]]
 class PreparedCall:
     """A tool call that has been checked but not carried out yet.
 
-    If `approval` is set, the user must say yes before `run` is called.
+    `title` says what it does, such as "Read main.py". If `approval` is set, the user must say
+    yes before `run` is called.
     """
 
+    title: str
     run: Callable[[], Awaitable[ToolResult]]
     approval: ApprovalRequest | None = None
 

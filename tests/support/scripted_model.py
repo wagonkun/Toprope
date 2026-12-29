@@ -38,16 +38,19 @@ class ScriptedModel:
 
     def __init__(self, *steps: Step) -> None:
         self.name = "scripted"
+        self.window: int | None = None
         self.requests: list[list[Message]] = []
+        self.tools_offered: list[list[str]] = []
         self._steps = list(steps)
 
     async def stream(
         self,
         messages: Sequence[Message],
-        tools: Sequence[ToolSpec],  # noqa: ARG002
+        tools: Sequence[ToolSpec],
     ) -> AsyncGenerator[ModelOutput]:
         """Send the reply in pieces and then whole, like a real provider."""
         self.requests.append(list(messages))
+        self.tools_offered.append([tool.name for tool in tools])
         assert self._steps, "The agent asked the model more often than the test planned"
         step = self._steps.pop(0)
         if isinstance(step, ModelError):
@@ -64,6 +67,10 @@ class ScriptedModel:
         for piece in reply.message.text.splitlines(keepends=True):
             yield ModelText(piece)
         yield reply
+
+    async def loaded_window(self) -> int | None:
+        """Say how much context the model was loaded with, if the test decided that."""
+        return self.window
 
     async def list_names(self) -> list[str]:
         """Pretend the server has two models."""

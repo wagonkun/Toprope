@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.support.project import Project
@@ -52,14 +52,6 @@ async def test_path_with_a_null_character_is_refused(project: Project) -> None:
     assert result.is_error
 
 
-@pytest.fixture(scope="module")
-def shared_project(tmp_path_factory: pytest.TempPathFactory) -> Project:
-    root = tmp_path_factory.mktemp("outside") / "project"
-    root.mkdir()
-    return Project(root)
-
-
-@settings(suppress_health_check=[HealthCheck.too_slow], deadline=None)
 @given(
     parts=st.lists(
         st.sampled_from(["..", ".", "/", "a", "~", "secret.txt", "project", "\\", " ", "..\\"]),

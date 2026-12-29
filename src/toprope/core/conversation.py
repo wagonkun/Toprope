@@ -16,9 +16,6 @@ from toprope.core.session_log import SessionLog
 # A rough average for English and code. The server's own count replaces it after every reply.
 CHARS_PER_TOKEN = 3.5
 
-# The newest results are the ones the model is working with.
-RESULTS_TO_KEEP = 3
-
 UNFINISHED_TOOL = "[Stopped before this finished.]"
 UNFINISHED_REPLY = "[Stopped before I could reply.]"
 
@@ -53,6 +50,12 @@ class Conversation:
         change = _count_chars(self._messages) - self._measured_chars
         return max(0, self._measured_tokens + round(change / CHARS_PER_TOKEN))
 
+    def tokens_besides(self, request: str) -> int:
+        """About how much a summary could free, because it can't shorten this request."""
+        total = _count_chars(self._messages)
+        fixed = len(self._system.text) + len(request)
+        return round(self.tokens * (total - fixed) / total)
+
     def record_token_count(self, tokens: int) -> None:
         """Take the server's count for the messages as they are now."""
         self._measured_tokens = tokens
@@ -61,12 +64,12 @@ class Conversation:
     def clear(self) -> None:
         """Forget everything except the system prompt."""
         self._start_again_with()
-        self._log.message(self._system)
+        self._log.message(self._system, automatic=True)
 
-    def add(self, message: Message) -> None:
-        """Add a message to the end."""
+    def add(self, message: Message, *, automatic: bool = False) -> None:
+        """Add a message to the end. `automatic` means that Toprope wrote it."""
         self._messages.append(message)
-        self._log.message(message)
+        self._log.message(message, automatic=automatic)
 
     def finish_open_turn(self) -> None:
         """Fill the gaps left when work was stopped half way.
@@ -81,11 +84,11 @@ class Conversation:
             elif isinstance(message, ToolMessage):
                 unanswered.pop(message.call_id, None)
         for call in unanswered.values():
-            self.add(ToolMessage(call.id, call.name, UNFINISHED_TOOL))
+            self.add(ToolMessage(call.id, call.name, UNFINISHED_TOOL), automatic=True)
         if isinstance(self._messages[-1], UserMessage | ToolMessage):
-            self.add(AssistantMessage(UNFINISHED_REPLY))
+            self.add(AssistantMessage(UNFINISHED_REPLY), automatic=True)
 
-    def clear_old_results(self) -> int:
+    def clear_old_results(self, *, keep: int) -> int:
         """Replace all but the newest tool results with a short note. Returns how many.
 
         They go in one batch, because every change makes the server read everything after it
@@ -97,7 +100,7 @@ class Conversation:
             if isinstance(message, ToolMessage)
         ]
         count = 0
-        for index, message in results[:-RESULTS_TO_KEEP]:
+        for index, message in results[: max(0, len(results) - keep)]:
             note = f"[Cleared to save space. Use {message.name} again if you still need it.]"
             if len(message.text) > len(note):
                 self._messages[index] = replace(message, text=note)

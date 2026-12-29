@@ -11,14 +11,15 @@ from uuid import uuid4
 
 from pydantic import Field
 
-from toprope.core.actions import CommandApproval, PreparedCall, ToolResult
+from toprope.core.actions import CommandApproval, ToolResult
 from toprope.core.state import state_folder
-from toprope.tools.tool import Tool, ToolArguments
+from toprope.tools.tool import Action, Tool, ToolArguments
 from toprope.tools.workspace import ToolError, Workspace
 
 MAX_TIMEOUT_SECONDS = 1_800
 MAX_SAVED_BYTES = 5 * 1024 * 1024
 CHUNK_BYTES = 16 * 1024
+SUMMARY_LINES = 5
 
 # Small models take silence to mean that the tests passed, but every test runner prints something.
 PRINTED_NOTHING = "[The command printed nothing. If it was meant to run tests, none ran.]\n"
@@ -54,17 +55,20 @@ class RunCommand(Tool[RunCommandArguments]):
         self._timeout_seconds = timeout_seconds
 
     @override
-    def prepare(self, arguments: RunCommandArguments) -> PreparedCall:
+    def title(self, arguments: RunCommandArguments) -> str:
+        return f"Run {arguments.command}"
+
+    @override
+    def plan(self, arguments: RunCommandArguments) -> Action:
         """Ask first, always: a command can do anything the container allows."""
         if not arguments.command.strip():
             raise ToolError("The command is empty.")
+        timeout_seconds = arguments.timeout_seconds or self._timeout_seconds
 
         async def run() -> ToolResult:
-            return await self._run(
-                arguments.command, arguments.timeout_seconds or self._timeout_seconds
-            )
+            return await self._run(arguments.command, timeout_seconds)
 
-        return PreparedCall(run, CommandApproval(arguments.command))
+        return Action(run, CommandApproval(arguments.command, timeout_seconds))
 
     async def _run(self, command: str, timeout_seconds: int) -> ToolResult:
         process = await asyncio.create_subprocess_exec(
@@ -93,21 +97,32 @@ class RunCommand(Tool[RunCommandArguments]):
             _stop_group(process)
             await asyncio.wait({reading}, timeout=1)
             reading.cancel()
-        text = self._shorten(output) or PRINTED_NOTHING
-        return ToolResult(text + ending, is_error=exit_code != 0)
+        printed = output.text()
+        return ToolResult(
+            (self._shorten(printed, output) or PRINTED_NOTHING) + ending,
+            summary=_last_lines(printed) + ending,
+            is_error=exit_code != 0,
+        )
 
-    def _shorten(self, output: "_Output") -> str:
-        text = output.text()
-        if len(text) <= self._max_chars:
-            return text
+    def _shorten(self, printed: str, output: "_Output") -> str:
+        if len(printed) <= self._max_chars:
+            return printed
         file = state_folder(self._root, "output") / f"{uuid4().hex[:8]}.txt"
-        file.write_text(text, encoding="utf-8", newline="\n")
+        file.write_text(printed, encoding="utf-8", newline="\n")
         half = self._max_chars // 2
         return (
-            f"{text[:half]}\n[The middle was left out. "
+            f"{printed[:half]}\n[The middle was left out. "
             f"The full output is in {file.relative_to(self._root).as_posix()}. "
             f"Use read_file to see it.]\n{output.ending(half)}"
         )
+
+
+def _last_lines(printed: str) -> str:
+    lines = printed.splitlines()
+    hidden = len(lines) - SUMMARY_LINES
+    if hidden <= 0:
+        return printed
+    return "\n".join([f"... {hidden} more lines", *lines[-SUMMARY_LINES:], ""])
 
 
 class _Output:

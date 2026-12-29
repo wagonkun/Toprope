@@ -1,0 +1,15 @@
+{
+  "id": "qwen3.5-4b",
+  "object": "model",
+  "type": "vlm",
+  "publisher": "lmstudio-community",
+  "arch": "qwen35",
+  "compatibility_type": "gguf",
+  "quantization": "Q4_K_M",
+  "state": "loaded",
+  "max_context_length": 262144,
+  "loaded_context_length": 16384,
+  "capabilities": [
+    "tool_use"
+  ]
+}

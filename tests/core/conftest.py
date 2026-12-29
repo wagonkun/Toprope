@@ -29,7 +29,7 @@ class AgentRun:
         self.asked: list[ApprovalRequest] = []
         self._answer = approve
         self._log = SessionLog(
-            project.root.parent / "log.jsonl", now=lambda: datetime(2026, 12, 30, tzinfo=UTC)
+            project.root, "test.jsonl", now=lambda: datetime(2026, 12, 30, tzinfo=UTC)
         )
         self.agent = Agent(
             model=self.model,
@@ -57,7 +57,7 @@ class AgentRun:
     @property
     def records(self) -> list[dict[str, JsonValue]]:
         """Everything in the session log."""
-        lines = (self.project.root.parent / "log.jsonl").read_text(encoding="utf-8").splitlines()
+        lines = self.project.read(".toprope/sessions/test.jsonl").splitlines()
         return [RECORD.validate_json(line) for line in lines]
 
 
@@ -69,6 +69,11 @@ def start(project: Project) -> StartAgent:
     """Start an agent whose model will give these replies."""
 
     def start_agent(*steps: Step, approve: bool = True, limits: Limits | None = None) -> AgentRun:
-        return AgentRun(project, steps, approve=approve, limits=limits or Limits())
+        return AgentRun(
+            project,
+            steps,
+            approve=approve,
+            limits=limits or Limits(max_turns=25, context_window=16_384),
+        )
 
     return start_agent

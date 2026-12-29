@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 from toprope.core.actions import ToolResult
-from toprope.core.messages import ToolCall
 from toprope.core.model import ModelText, ModelThinking
 
 
@@ -12,14 +11,13 @@ from toprope.core.model import ModelText, ModelThinking
 class ToolStarted:
     """The agent is about to use a tool. It may ask for approval first."""
 
-    call: ToolCall
+    title: str
 
 
 @dataclass(frozen=True, slots=True)
 class ToolFinished:
     """A tool gave its result."""
 
-    call: ToolCall
     result: ToolResult
 
 
@@ -54,6 +52,7 @@ class StopReason(Enum):
     """Why the agent stopped working."""
 
     DONE = auto()
+    NO_ANSWER = auto()
     TURN_LIMIT = auto()
     CUT_OFF = auto()
     MODEL_ERROR = auto()

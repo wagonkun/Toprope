@@ -32,7 +32,7 @@ class Settings(BaseModel):
     thinking: bool = True
     context_window: Annotated[int, Field(ge=2_000)] = 16_384
     max_turns: Annotated[int, Field(ge=1)] = 25
-    command_timeout_seconds: Annotated[int, Field(ge=1, le=1_800)] = 120
+    command_timeout_seconds: Annotated[int, Field(ge=1)] = 120
 
     def for_container(self) -> Self:
         """Point an address on this PC to the same place as seen from inside a container."""

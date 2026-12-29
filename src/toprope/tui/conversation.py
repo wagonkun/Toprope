@@ -26,7 +26,6 @@ class ConversationView(VerticalScroll, can_focus=False):
         super().__init__()
         self._writing: Answer | Thinking | None = None
         self._tool: ToolLine | None = None
-        self._needs_answer = False
 
     def on_mount(self) -> None:
         """Keep the newest part in view, until you scroll up."""
@@ -34,7 +33,6 @@ class ConversationView(VerticalScroll, can_focus=False):
 
     async def say(self, text: str) -> None:
         """Show what you typed."""
-        self._needs_answer = True
         await self.mount(Said(text))
 
     async def note(self, text: str, *, is_error: bool = False) -> None:
@@ -53,11 +51,11 @@ class ConversationView(VerticalScroll, can_focus=False):
                 await self._think(text)
             case ModelText(text):
                 await self._answer(text)
-            case ToolStarted(call):
+            case ToolStarted(title):
                 await self._finish_writing()
-                self._tool = ToolLine(call)
+                self._tool = ToolLine(title)
                 await self.mount(self._tool)
-            case ToolFinished(_, result) if self._tool:
+            case ToolFinished(result) if self._tool:
                 self._tool.finish(result)
             case OldResultsCleared(count):
                 await self.note(f"Cleared {count} old tool results to make room.")
@@ -84,7 +82,6 @@ class ConversationView(VerticalScroll, can_focus=False):
             await self._finish_writing()
             self._writing = Answer()
             await self.mount(self._writing)
-            self._needs_answer = False
         await self._writing.add(text)
 
     async def _finish_writing(self) -> None:
@@ -100,7 +97,7 @@ class ConversationView(VerticalScroll, can_focus=False):
                 await self.note(TURN_LIMIT)
             case StopReason.CUT_OFF:
                 await self.note(CUT_OFF)
-            case StopReason.DONE if self._needs_answer:
+            case StopReason.NO_ANSWER:
                 await self.note(EMPTY)
             case StopReason.DONE:
                 pass

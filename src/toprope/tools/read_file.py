@@ -4,8 +4,8 @@ from typing import override
 
 from pydantic import Field
 
-from toprope.core.actions import PreparedCall, ToolResult
-from toprope.tools.tool import Tool, ToolArguments
+from toprope.core.actions import ToolResult
+from toprope.tools.tool import Action, Tool, ToolArguments
 from toprope.tools.workspace import ToolError, Workspace
 
 
@@ -28,20 +28,24 @@ class ReadFile(Tool[ReadFileArguments]):
         self._max_chars = max_chars
 
     @override
-    def prepare(self, arguments: ReadFileArguments) -> PreparedCall:
-        """Prepare to read. That changes nothing, so it needs no approval."""
+    def title(self, arguments: ReadFileArguments) -> str:
+        start = f" from line {arguments.start_line}" if arguments.start_line > 1 else ""
+        return f"Read {arguments.path}{start}"
 
+    @override
+    def plan(self, arguments: ReadFileArguments) -> Action:
         async def run() -> ToolResult:
-            return ToolResult(self._read(arguments.path, arguments.start_line))
+            return self._read(arguments.path, arguments.start_line)
 
-        return PreparedCall(run)
+        return Action(run)
 
-    def _read(self, path: str, start_line: int) -> str:
-        lines = self._workspace.read_text(path).replace("\r\n", "\n").splitlines(keepends=True)
-        if not lines:
-            return "[The file is empty.]"
+    def _read(self, path: str, start_line: int) -> ToolResult:
+        text = self._workspace.read_text(path).replace("\r\n", "\n")
+        if not text:
+            return ToolResult("[The file is empty.]", summary="Empty file")
+        lines = text.splitlines(keepends=True)
+        count = "1 line" if len(lines) == 1 else f"{len(lines)} lines"
         if start_line > len(lines):
-            count = "1 line" if len(lines) == 1 else f"{len(lines)} lines"
             raise ToolError(f"{path} has only {count}.")
 
         shown = ""
@@ -52,10 +56,14 @@ class ReadFile(Tool[ReadFileArguments]):
 
         if not shown:
             start = lines[end][: self._max_chars]
-            return f"{start}\n[Line {start_line} was too long and was cut.]"
+            note = f"Line {start_line} was too long and was cut."
+            return ToolResult(f"{start}\n[{note}]", summary=note)
         if end < len(lines):
             shown += (
                 f"\n[Showed lines {start_line} to {end} of {len(lines)}. "
                 f"Use start_line={end + 1} to read on.]"
             )
-        return shown
+        is_whole = start_line == 1 and end == len(lines)
+        return ToolResult(
+            shown, summary=count if is_whole else f"Lines {start_line} to {end} of {len(lines)}"
+        )

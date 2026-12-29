@@ -32,6 +32,13 @@ What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 - Built the conversation, the approval question with a before and after view, the status line, Esc, and `/help`, `/model`, `/clear` and `/compact`.
 - Built the `toprope` command. It checks that everything is running, keeps one container per project and refuses to start in folders such as `C:\Windows`.
 
+**Reviewed**
+
+- Reviewed the whole milestone twice, once against our standards and once against the plan. Each found 12 problems. None let the agent act without approval or leave the project folder.
+- Fixed them test-first. The worst were a broken tool call that made every later message fail, a cut-off summary that replaced the conversation, and two ways to crash the app.
+- Found that LM Studio can quietly leave out part of a conversation that is too long. Toprope now asks it how much context the model was loaded with.
+- Added a check for libraries with known security problems.
+
 **Tried for real**
 
 - Ran the whole app in its real container with the real 4B model. It fixed a planted bug and ran the tests.

@@ -59,7 +59,9 @@ async def test_model_error_is_shown_and_you_can_try_again(open_app: OpenApp) -> 
 
 
 async def test_turn_limit_is_explained(open_app: OpenApp) -> None:
-    async with open_app(use("list_files"), limits=Limits(max_turns=1)) as user:
+    async with open_app(
+        use("list_files"), limits=Limits(max_turns=1, context_window=16_384)
+    ) as user:
         await user.say("Go")
 
         await user.sees("Stopped at the turn limit")
@@ -77,6 +79,14 @@ async def test_empty_answer_is_pointed_out(open_app: OpenApp) -> None:
         await user.say("hi")
 
         await user.sees("The model gave an empty answer")
+
+
+async def test_silence_after_using_a_tool_is_pointed_out(open_app: OpenApp) -> None:
+    look = AssistantMessage("Let me look.", use("list_files").tool_calls)
+    async with open_app(look, AssistantMessage(""), AssistantMessage("")) as user:
+        await user.say("hi")
+
+        await user.sees("Let me look.", "The model gave an empty answer")
 
 
 async def test_escape_stops_the_agent(open_app: OpenApp) -> None:

@@ -42,6 +42,14 @@ class ModelError(Exception):
     """The model couldn't reply. The message is written for the user."""
 
 
+class ContextTooLongError(ModelError):
+    """The conversation doesn't fit. `window` is the real limit, if the server said."""
+
+    def __init__(self, message: str, *, window: int | None) -> None:
+        super().__init__(message)
+        self.window = window
+
+
 class Model(Protocol):
     """A model that can stream replies."""
 
@@ -51,6 +59,10 @@ class Model(Protocol):
         self, messages: Sequence[Message], tools: Sequence[ToolSpec]
     ) -> AsyncGenerator[ModelOutput]:
         """Reply to a conversation, piece by piece, ending with one `ModelReply`."""
+        ...
+
+    async def loaded_window(self) -> int | None:
+        """Return how many tokens fit in the model as it is loaded now, if the server can say."""
         ...
 
     async def list_names(self) -> list[str]:

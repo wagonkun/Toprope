@@ -63,7 +63,7 @@ class TopropeApp(App[None]):
 
     async def on_mount(self) -> None:
         """Get ready for the first message."""
-        self._status.set_model(self._agent.model.name)
+        self._status.set_model(self._agent.model_name)
         self._status.set_ready()
         self._input.focus()
         await self._conversation.note(WELCOME)
@@ -88,6 +88,7 @@ class TopropeApp(App[None]):
                 self._start(self._switch_model(argument) if argument else self._list_models())
             case "clear":
                 self._agent.clear()
+                self._status.forget_context()
                 await self._conversation.start_again()
                 await self._conversation.note("Started a new conversation.")
             case "compact" if self._agent.is_new:
@@ -138,17 +139,12 @@ class TopropeApp(App[None]):
             self._work.cancel()
 
     async def _list_models(self) -> None:
-        names = await self._agent.model.list_names()
-        in_use = self._agent.model.name
+        names = await self._agent.list_models()
+        in_use = self._agent.model_name
         lines = [f"  {name} (in use)" if name == in_use else f"  {name}" for name in names]
         await self._conversation.note("\n".join(["Models on the server:", *lines]))
 
     async def _switch_model(self, name: str) -> None:
-        if name not in await self._agent.model.list_names():
-            await self._conversation.note(
-                f"The server has no model called {name}. Type /model to list them.", is_error=True
-            )
-            return
-        self._agent.model.name = name
+        await self._agent.use_model(name)
         self._status.set_model(name)
         await self._conversation.note(f"Now using {name}.")

@@ -23,26 +23,31 @@ def _utc_now() -> datetime:
 
 
 class SessionLog:
-    """Adds to one file and never changes what is already there."""
+    """Adds to one file in `.toprope/sessions` and never changes what is already there."""
 
-    def __init__(self, file: Path, now: Callable[[], datetime] = _utc_now) -> None:
-        self._file = file
+    def __init__(self, project: Path, name: str, now: Callable[[], datetime] = _utc_now) -> None:
+        self._project = project
+        self._name = name
         self._now = now
 
     @classmethod
     def start(cls, project: Path) -> Self:
-        """Begin a new log inside the project's `.toprope` folder."""
-        name = f"{_utc_now():%Y-%m-%d_%H-%M-%S}_{uuid4().hex[:4]}.jsonl"
-        return cls(state_folder(project, "sessions") / name)
+        """Begin a new log, named after the time."""
+        return cls(project, f"{_utc_now():%Y-%m-%d_%H-%M-%S}_{uuid4().hex[:4]}.jsonl")
 
-    def message(self, message: Message) -> None:
-        """Record a message in full, even if it is cleared from the context later."""
-        self.write("message", role=_role(message), **asdict(message))
+    def message(self, message: Message, *, automatic: bool) -> None:
+        """Record a message in full, even if it is cleared from the context later.
+
+        `automatic` marks the ones that Toprope wrote, not the user or the model.
+        """
+        self.write("message", role=_role(message), automatic=automatic, **asdict(message))
 
     def write(self, kind: str, **details: object) -> None:
         """Record anything else that happened."""
         record = {"time": self._now().isoformat(), "kind": kind, **details}
-        with self._file.open("a", encoding="utf-8", newline="\n") as file:
+        # Looked up every time, because a command such as `git clean` can delete the folder.
+        path = state_folder(self._project, "sessions") / self._name
+        with path.open("a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps(record) + "\n")
 
 

@@ -42,8 +42,14 @@ async def test_runs_in_the_project_folder(project: Project) -> None:
 async def test_asks_for_approval_and_runs_nothing_before_it(project: Project) -> None:
     prepared = project.prepare("run_command", command="touch made.txt")
 
-    assert prepared.approval == CommandApproval("touch made.txt")
+    assert prepared.approval == CommandApproval("touch made.txt", timeout_seconds=120)
     assert not (project.root / "made.txt").exists()
+
+
+async def test_approval_shows_a_time_limit_the_model_chose(project: Project) -> None:
+    prepared = project.prepare("run_command", command="make", timeout_seconds=1_800)
+
+    assert prepared.approval == CommandApproval("make", timeout_seconds=1_800)
 
 
 async def test_empty_command_is_refused(project: Project) -> None:

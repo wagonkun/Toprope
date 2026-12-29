@@ -11,9 +11,8 @@ from textual.widgets.markdown import MarkdownStream
 
 from toprope.core.actions import ToolResult
 from toprope.core.events import ContextUsed, Event, SummaryStarted, ToolFinished, ToolStarted
-from toprope.core.messages import ToolCall
 from toprope.core.model import ModelText, ModelThinking
-from toprope.tui.text import describe_call, describe_result, visible
+from toprope.tui.text import visible
 
 MAX_THOUGHT_CHARS = 240
 
@@ -98,15 +97,14 @@ class Answer(Markdown):
 class ToolLine(Static):
     """One thing the agent did, and briefly what came of it."""
 
-    def __init__(self, call: ToolCall) -> None:
-        self._call = call
-        self._title = visible(describe_call(call))
+    def __init__(self, title: str) -> None:
+        self._title = visible(title)
         super().__init__(Content.assemble(("● ", "$text-warning"), self._title))
 
     def finish(self, result: ToolResult) -> None:
         """Add the result underneath."""
         colour = "$text-error" if result.is_error else "$text-success"
-        summary = visible(describe_result(self._call, result)).replace("\n", "\n    ")
+        summary = visible(result.summary.rstrip()).replace("\n", "\n    ")
         self.update(
             Content.assemble(("● ", colour), self._title, (f"\n  └ {summary}", "$text-muted"))
         )
@@ -129,6 +127,11 @@ class StatusLine(Static):
     def set_model(self, name: str) -> None:
         """Show which model is in use."""
         self._model = visible(name)
+        self._draw()
+
+    def forget_context(self) -> None:
+        """Stop showing how full the context is, because it's empty."""
+        self._usage = ""
         self._draw()
 
     def show(self, event: Event) -> None:

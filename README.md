@@ -63,7 +63,7 @@ Put these in `~/.config/toprope/config.toml`. All of them are optional, and thes
 base_url = "http://localhost:1234/v1"
 model = "qwen3.5-4b"
 thinking = true
-context_window = 16384          # match what the model was loaded with
+context_window = 16384          # the most to use, less if LM Studio loaded the model with less
 max_turns = 25
 command_timeout_seconds = 120
 ```

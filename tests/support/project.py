@@ -13,7 +13,7 @@ class Project:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        self.tools = ProjectTools(root)
+        self.tools = ProjectTools(root, max_result_chars=8_000, command_timeout_seconds=120)
 
     def write(self, path: str, text: str) -> Path:
         """Create a file, keeping its line endings exactly as given."""

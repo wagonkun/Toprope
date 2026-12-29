@@ -80,10 +80,14 @@ class ApprovalScreen(ModalScreen[Decision]):
 
 def _describe(request: ApprovalRequest) -> tuple[Content, Content]:
     match request:
-        case CommandApproval(command):
-            return Content.styled("Run this command?", "bold"), Content(visible(command))
-        case EditApproval(path, before, after):
-            verb = "Edit" if before else "Create"
+        case CommandApproval(command, timeout_seconds):
+            limit = f"\n\nStops after {timeout_seconds} s if it is still running."
+            return (
+                Content.styled("Run this command?", "bold"),
+                Content.assemble(visible(command), (limit, "dim")),
+            )
+        case EditApproval(path, before, after, is_new):
+            verb = "Create" if is_new else "Edit"
             question = Content.styled(f"{verb} {visible(path)}?", "bold")
             lines = diff(before, after)
             width = len(str(max((line.number for line in lines), default=0)))

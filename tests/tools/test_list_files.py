@@ -56,6 +56,26 @@ async def test_big_projects_are_cut_and_say_so(project: Project) -> None:
     assert result.text.endswith("[Showed the first 300. List a folder to see more of it.]")
 
 
+async def test_long_names_are_cut_to_fit_as_well(project: Project) -> None:
+    for number in range(200):
+        project.write(f"{'long' * 20}{number:03}.txt", "")
+
+    result = await project.run("list_files")
+
+    assert len(result.text) < 8_100
+    assert result.text.endswith("List a folder to see more of it.]")
+
+
+async def test_folder_we_may_not_open_does_not_hide_the_rest(project: Project) -> None:
+    locked = project.root / "locked"
+    locked.mkdir(mode=0o000)
+    project.write("main.py", "")
+
+    result = await project.run("list_files")
+
+    assert result.text.splitlines() == ["locked/", "main.py", "locked/ (can't be opened)"]
+
+
 async def test_links_to_folders_are_not_followed(project: Project) -> None:
     outside = project.root.parent / "outside"
     outside.mkdir()
