@@ -45,6 +45,7 @@ What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 - Ran the whole app in its real container with the real 4B model. It fixed a planted bug and ran the tests.
 - Saw the 4B claim that tests passed when none had run, and once give an empty answer. Changed the harness to handle both.
 - Renamed the project folder to `Toprope`, renamed the branch to `main` and pushed it to GitHub.
+- Got the repository ready to be public. Git now also ignores secrets, saved sessions and personal settings.
 
 ### Planning
 
@@ -56,7 +57,6 @@ What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 - Decided to run the app in a Linux Docker container, with no native Windows version.
 - Agreed the order of work, the four first tools, and approval for edits and commands.
 - Checked that LM Studio accepts three API formats: Chat Completions, Responses and Messages.
-- Added `CLAUDE.md` with working rules for Claude.
 - Compared four type checkers on sample code with 17 planted mistakes. Results are in section 10 of the guide.
 - Agreed on Python, a hand-written agent loop, the code quality tools, and internet access in the container.
 - Ran a full streamed tool loop in three API formats on the 4B model. All worked. Turning thinking off cut the time from about 11 to 6 seconds.

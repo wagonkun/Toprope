@@ -1,3 +1,4 @@
+# Python and tool caches
 __pycache__/
 .venv/
 .coverage
@@ -6,3 +7,16 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Saved Toprope sessions
+.toprope/
+
+# Personal AI assistant instructions and settings
+CLAUDE.md
+CLAUDE.local.md
+.claude/
