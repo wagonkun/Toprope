@@ -1,6 +1,6 @@
 # Progress Log
 
-What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md). For the ideas behind it, see [GUIDE.md](GUIDE.md).
+What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 
 ## 2026-12-30
 
@@ -57,7 +57,7 @@ What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 - Decided to run the app in a Linux Docker container, with no native Windows version.
 - Agreed the order of work, the four first tools, and approval for edits and commands.
 - Checked that LM Studio accepts three API formats: Chat Completions, Responses and Messages.
-- Compared four type checkers on sample code with 17 planted mistakes. Results are in section 10 of the guide.
+- Compared four type checkers on sample code with 17 planted mistakes. Chose ty, which caught 14 of them in 0.2 seconds. Ruff caught the rest.
 - Agreed on Python, a hand-written agent loop, the code quality tools, and internet access in the container.
 - Ran a full streamed tool loop in three API formats on the 4B model. All worked. Turning thinking off cut the time from about 11 to 6 seconds.
 - Ran the same task with LangChain to compare its loop with ours.
@@ -66,4 +66,4 @@ What has been done, newest first. For what's next, see [BACKLOG.md](BACKLOG.md).
 - Checked `llmfit`: no model download is needed to start.
 - Named the project Toprope, and agreed how the app starts, how context is managed and which features come first.
 - Agreed the final plan, including code layout, settings and licence.
-- Wrote the learning guide and set up the `docs` folder with this log and the backlog.
+- Set up the `docs` folder with this log and the backlog.

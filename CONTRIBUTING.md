@@ -1,6 +1,6 @@
 # Contributing to Toprope
 
-Toprope is a learning project and a highlight of its author's portfolio, so clear code matters as much as clever code. Good solutions are welcome here, as long as a reader can follow them. The ideas behind it are in [docs/GUIDE.md](docs/GUIDE.md).
+Toprope is a learning project and a highlight of its author's portfolio, so clear code matters as much as clever code. Good solutions are welcome here, as long as a reader can follow them.
 
 ## Set up
 
@@ -37,10 +37,10 @@ uv run ruff check . --fix     # fix what the linter can fix itself
 ## Standards
 
 1. **Every feature has tests**, and the test comes first. Watch it fail, then write the code.
-2. **Test at the agreed seams:** the agent loop, Chat Completions, tools, TUI, launcher and settings. Don't test private functions. [Section 10 of the guide](docs/GUIDE.md#10-code-quality) explains why.
+2. **Test at the agreed seams:** the agent loop, Chat Completions, tools, TUI, launcher and settings. A seam is an entrance the rest of the program uses too. Don't test private functions: those tests break when you tidy up working code, and still pass when nothing calls the function.
 3. **Fakes copy something real.** A fake model server plays back a recording from `tests/recordings`, not a reply you imagined. The exception is a reply that is broken on purpose, such as half a line of JSON, because you can't record those on demand.
 4. **At least 80% of the code is covered by tests, and 100% of `src/toprope/tools`.** That folder decides what the agent may touch.
 5. **No plain `json.loads`.** Text from a model can be anything, so read it with a pydantic model, which checks it and gives it types. The linter enforces this.
 6. **The parts stay separate.** The core never imports the TUI, tools or providers, and the launcher imports none of them. The import rules enforce this.
-7. **Docs change with the code.** Update the guide, `docs/PROGRESS.md` and `docs/BACKLOG.md` in the same piece of work.
+7. **Docs change with the code.** Update `docs/PROGRESS.md` and `docs/BACKLOG.md` in the same piece of work.
 8. **Nothing gets merged until you can explain it yourself**, including code that an AI wrote.

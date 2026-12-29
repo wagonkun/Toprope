@@ -83,7 +83,6 @@ src/toprope/
 
 The core knows nothing about the screen, so a GUI and automated evals can use it later. The import rules enforce that split, and every line of `tools/` is covered by tests.
 
-- [Learning guide](docs/GUIDE.md): the ideas and decisions behind it, in plain language
 - [Contributing](CONTRIBUTING.md): how to set it up and check your work
 - [Progress](docs/PROGRESS.md) and [backlog](docs/BACKLOG.md)
 
