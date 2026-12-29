@@ -95,6 +95,7 @@ python-platform = "linux"
 
 [tool.ty.rules]
 all = "error"
+truthiness-test-of-none-union = "ignore" # we treat empty text and None the same on purpose
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
