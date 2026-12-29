@@ -1,6 +1,6 @@
 """The agent loop: ask the model, carry out what it asks for, and repeat until it is done."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
 
@@ -27,6 +27,9 @@ FULL = 0.75
 ROOMY = 0.6
 
 REFUSED = "The user said no to this. Don't try it again. Ask what they would like instead."
+
+# Small models sometimes think of an answer and then forget to say it.
+EMPTY_REPLY = "Your last reply was empty. Carry on if there is more to do, or give your answer."
 
 SUMMARY_REQUEST = """\
 Summarise our conversation so far, because everything except your summary is about to be removed.
@@ -103,6 +106,7 @@ class Agent:
             yield self._stopped(StopReason.MODEL_ERROR, str(error))
 
     async def _work(self, request: str) -> AsyncGenerator[Event]:
+        was_nudged = False
         for _ in range(self._limits.max_turns):
             async for event in self._make_room(request):
                 yield event
@@ -122,19 +126,22 @@ class Agent:
             self._conversation.add(reply.message)
             yield self._context_used()
 
-            if reply.cut_off:
-                # Any tool call in it may be missing its end, so none of them are run.
-                yield self._stopped(StopReason.CUT_OFF)
+            if reason := _reason_to_stop(reply, was_nudged=was_nudged):
+                yield self._stopped(reason)
                 return
             if not reply.message.tool_calls:
-                yield self._stopped(StopReason.DONE)
-                return
-            for call in reply.message.tool_calls:
-                yield ToolStarted(call)
-                result = await self._carry_out(call)
-                self._conversation.add(ToolMessage(call.id, call.name, result.text))
-                yield ToolFinished(call, result)
+                was_nudged = True
+                self._conversation.add(UserMessage(EMPTY_REPLY))
+            async for event in self._use_tools(reply.message.tool_calls):
+                yield event
         yield self._stopped(StopReason.TURN_LIMIT)
+
+    async def _use_tools(self, calls: Sequence[ToolCall]) -> AsyncGenerator[Event]:
+        for call in calls:
+            yield ToolStarted(call)
+            result = await self._carry_out(call)
+            self._conversation.add(ToolMessage(call.id, call.name, result.text))
+            yield ToolFinished(call, result)
 
     async def _carry_out(self, call: ToolCall) -> ToolResult:
         prepared = self._toolbox.prepare(call)
@@ -186,3 +193,14 @@ class Agent:
     def _stopped(self, reason: StopReason, detail: str = "") -> AgentStopped:
         self._log.write("stopped", reason=reason.name.lower(), detail=detail)
         return AgentStopped(reason, detail)
+
+
+def _reason_to_stop(reply: ModelReply, *, was_nudged: bool) -> StopReason | None:
+    if reply.cut_off:
+        # Any tool call in it may be missing its end, so none of them are run.
+        return StopReason.CUT_OFF
+    if reply.message.tool_calls:
+        return None
+    if reply.message.text.strip() or was_nudged:
+        return StopReason.DONE
+    return None

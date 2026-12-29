@@ -149,6 +149,25 @@ async def test_reply_that_was_cut_off_is_reported_and_its_tools_are_not_run(
     assert not (project.root / "made.txt").exists()
 
 
+async def test_empty_reply_gets_one_nudge_to_finish(start: StartAgent) -> None:
+    run = start(AssistantMessage("\n", thinking="All done."), "I fixed it.")
+
+    events = await run.say("Fix it")
+
+    assert ModelText("I fixed it.") in events
+    assert events[-1] == AgentStopped(StopReason.DONE)
+    assert_well_formed(run)
+
+
+async def test_model_that_stays_silent_is_not_nudged_forever(start: StartAgent) -> None:
+    run = start(AssistantMessage(""), AssistantMessage(""))
+
+    events = await run.say("Fix it")
+
+    assert events[-1] == AgentStopped(StopReason.DONE)
+    assert len(run.model.requests) == 2
+
+
 async def test_model_error_is_reported_and_the_next_request_works(start: StartAgent) -> None:
     run = start(ModelError("Can't reach the model server."), "Hello!")
 

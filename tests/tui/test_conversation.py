@@ -73,7 +73,7 @@ async def test_cut_off_reply_is_explained(open_app: OpenApp) -> None:
 
 
 async def test_empty_answer_is_pointed_out(open_app: OpenApp) -> None:
-    async with open_app(AssistantMessage("\n\n")) as user:
+    async with open_app(AssistantMessage("\n\n"), AssistantMessage("")) as user:
         await user.say("hi")
 
         await user.sees("The model gave an empty answer")

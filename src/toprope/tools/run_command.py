@@ -20,6 +20,9 @@ MAX_TIMEOUT_SECONDS = 1_800
 MAX_SAVED_BYTES = 5 * 1024 * 1024
 CHUNK_BYTES = 16 * 1024
 
+# Small models take silence to mean that the tests passed, but every test runner prints something.
+PRINTED_NOTHING = "[The command printed nothing. If it was meant to run tests, none ran.]\n"
+
 # Colours, window titles and other instructions to a terminal, then any leftover control character.
 _TERMINAL_CODES = re.compile(
     r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|[\x00-\x08\x0b-\x1f\x7f-\x9f]"
@@ -90,8 +93,7 @@ class RunCommand(Tool[RunCommandArguments]):
             _stop_group(process)
             await asyncio.wait({reading}, timeout=1)
             reading.cancel()
-        # Without this, small models take silence to mean that the tests passed.
-        text = self._shorten(output) or "[The command printed nothing.]\n"
+        text = self._shorten(output) or PRINTED_NOTHING
         return ToolResult(text + ending, is_error=exit_code != 0)
 
     def _shorten(self, output: "_Output") -> str:
